@@ -15,6 +15,8 @@ const AMBER: Color = Color::Rgb(242, 184, 75);
 const MUTED: Color = Color::Rgb(145, 161, 162);
 
 pub fn draw(frame: &mut Frame<'_>, app: &App) {
+    // Ratatui draws into a borrowed frame. The lifetime `'_' is inferred, so
+    // this function does not need to own the terminal or application state.
     frame.render_widget(
         Block::default().style(Style::default().bg(INK)),
         frame.area(),
@@ -49,17 +51,23 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
     );
     frame.render_widget(header, layout[0]);
 
+    // Layout constraints divide the available terminal area into rows, then
+    // the main content row into a tuner panel and station list.
     let columns = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
         .split(layout[1]);
 
+    // `Option::map` transforms Some(index) into a station name; unwrap_or
+    // supplies display text for None without needing a separate if statement.
     let current_name = app
         .current_station
         .map(|index| app.config.stations[index].name.as_str())
         .unwrap_or("Nothing tuned");
     let state = if app.is_playing { "ON AIR" } else { "STOPPED" };
     let state_color = if app.is_playing { MINT } else { AMBER };
+    // Widgets own their display text/styles for this draw pass. `Span`s let
+    // adjacent pieces of one line have different colors and emphasis.
     let now_playing = Paragraph::new(vec![
         Line::from(Span::styled(
             "NOW PLAYING",
@@ -100,6 +108,8 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
     );
     frame.render_widget(now_playing, columns[0]);
 
+    // `iter` borrows the station list, and `map` converts each borrowed Station
+    // into a row. The `'_` lifetime tells Rust these rows borrow station text.
     let stations: Vec<ListItem<'_>> = app
         .config
         .stations

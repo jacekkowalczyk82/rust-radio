@@ -22,6 +22,8 @@ type IpcStream = UnixStream;
 #[cfg(windows)]
 type IpcStream = File;
 
+// `Child` is the operating-system process handle. `Option` lets it be absent
+// before playback starts or after shutdown. Backend stores how we control it.
 pub struct Player {
     child: Option<Child>,
     backend: Option<Backend>,
@@ -31,6 +33,8 @@ pub struct Player {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+// An enum represents one choice from a fixed set. `Copy` is safe here because
+// these variants carry no heap data; `Default` makes Auto the usual choice.
 pub enum EnginePreference {
     #[default]
     Auto,
@@ -40,15 +44,20 @@ pub enum EnginePreference {
 
 enum Backend {
     Mpv,
+    // VLC commands are written to the child's stdin, so we keep ownership of
+    // that pipe alongside the selected backend.
     Vlc(ChildStdin),
 }
 
 impl Player {
+    // A convenience constructor for the normal automatic mode.
     pub fn new(volume: u8) -> Self {
         Self::with_preference(volume, EnginePreference::Auto)
     }
 
     pub fn with_preference(volume: u8, preference: EnginePreference) -> Self {
+        // `None` means no process/backend has been started yet. `Some` is set
+        // only after a player process is successfully launched.
         Self {
             child: None,
             backend: None,
@@ -59,8 +68,12 @@ impl Player {
     }
 
     pub fn play(&mut self, url: &str) -> Result<()> {
+        // Reject newlines because VLC's RC protocol treats each line as a
+        // separate command; a newline inside a URL could inject another command.
         validate_vlc_url(url)?;
         self.ensure_started()?;
+        // Match the backend enum to send the same user action through each
+        // program's different control protocol.
         match self
             .backend
             .as_mut()
@@ -106,9 +119,11 @@ impl Player {
     }
 
     pub fn shutdown(&mut self) {
+        // `let _ =` means shutdown is best-effort: Drop cannot return an error.
         if self.backend.is_some() {
             let _ = self.send_quit();
         }
+        // `take` moves the Child out of its Option and leaves None behind.
         if let Some(mut child) = self.child.take() {
             let _ = child.wait();
         }
@@ -116,6 +131,8 @@ impl Player {
     }
 
     fn ensure_started(&mut self) -> Result<()> {
+        // `try_wait` checks whether a previously started child has exited.
+        // If it is still running, there is no need to launch another instance.
         if let Some(child) = self.child.as_mut() {
             if child.try_wait()?.is_none() {
                 return Ok(());
@@ -124,6 +141,7 @@ impl Player {
             self.clear_backend();
         }
 
+        // An explicit VLC choice skips mpv entirely. Auto and explicit mpv try mpv.
         if self.preference == EnginePreference::Vlc {
             return self.start_vlc();
         }
@@ -144,6 +162,8 @@ impl Player {
             .stderr(Stdio::null())
             .spawn();
 
+        // Only a missing mpv executable triggers Auto fallback. Other startup
+        // errors are reported rather than silently switching programs.
         match mpv {
             Ok(child) => {
                 self.child = Some(child);
@@ -165,6 +185,8 @@ impl Player {
     }
 
     fn start_vlc(&mut self) -> Result<()> {
+        // Different operating systems have different executable names and
+        // install locations; try each candidate until one can be spawned.
         let mut not_found = Vec::new();
         for executable in vlc_candidates() {
             let result = Command::new(&executable)
@@ -209,6 +231,8 @@ impl Player {
     }
 
     fn wait_for_ipc(&mut self) -> Result<()> {
+        // mpv creates its IPC socket asynchronously. Poll briefly instead of
+        // assuming the socket exists the instant its process is spawned.
         for _ in 0..40 {
             if let Some(child) = self.child.as_mut() {
                 if let Some(status) = child.try_wait()? {
@@ -227,6 +251,8 @@ impl Player {
     }
 
     fn send_mpv_command(&self, command: Value) -> Result<()> {
+        // mpv's IPC uses one JSON object per line. A fresh socket connection is
+        // opened for each command; the response confirms whether it succeeded.
         let path = self.ipc_path.as_deref().context("mpv is not running")?;
         let mut stream = connect_ipc(path).context("Could not connect to mpv")?;
         let mut message = serde_json::to_vec(&json!({"command": command}))?;
@@ -278,6 +304,8 @@ impl Player {
     }
 
     fn clear_backend(&mut self) {
+        // Dropping the backend closes VLC's stdin pipe. On Unix we also remove
+        // mpv's temporary socket file so the next start can reuse its path.
         self.backend = None;
         #[cfg(unix)]
         if let Some(path) = self.ipc_path.take() {
@@ -332,6 +360,7 @@ fn bail_ipc_timeout() -> Result<()> {
 }
 
 fn write_vlc_command(stdin: &mut ChildStdin, command: &str) -> Result<()> {
+    // VLC's RC interface reads newline-terminated commands from standard input.
     writeln!(stdin, "{command}").context("Could not write to VLC control input")
 }
 
@@ -343,10 +372,14 @@ fn validate_vlc_url(url: &str) -> Result<()> {
 }
 
 fn vlc_volume(volume: u8) -> u16 {
+    // VLC's RC volume scale is 0..=256, while the app exposes 0..=100 percent.
+    // The `+ 50` rounds to the nearest integer instead of always rounding down.
     (u16::from(volume.min(100)) * 256 + 50) / 100
 }
 
 fn vlc_candidates() -> Vec<PathBuf> {
+    // Build an owned list of executable paths. `cfg` includes only the block
+    // relevant to the target OS, so Windows paths do not compile into Unix builds.
     let mut candidates = Vec::new();
 
     #[cfg(windows)]

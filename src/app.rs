@@ -6,10 +6,14 @@ use crate::{
     player::{EnginePreference, Player},
 };
 
+// `App` owns the state that changes while the program runs. `pub` makes the
+// type and these fields accessible to the other modules in this crate.
 pub struct App {
     pub config: Config,
     pub player: Player,
     pub selected: usize,
+    // `Option<usize>` represents either `Some(index)` or `None` when no station
+    // has been played yet; this avoids using a fake index such as -1.
     pub current_station: Option<usize>,
     pub is_playing: bool,
     pub command: String,
@@ -18,6 +22,8 @@ pub struct App {
 }
 
 impl App {
+    // `config` is moved into App, while the constructed Player is moved into
+    // the private helper below. Rust prevents accidental use after a move.
     pub fn new(config: Config) -> Self {
         Self::with_player(config, Player::new(50))
     }
@@ -27,6 +33,8 @@ impl App {
     }
 
     fn with_player(config: Config, player: Player) -> Self {
+        // This struct literal initializes every field. Rust reports an error if
+        // a field is forgotten or initialized with the wrong type.
         Self {
             config,
             player,
@@ -39,7 +47,11 @@ impl App {
         }
     }
 
+    // `&mut self` is an exclusive, temporary borrow: this method may change App,
+    // but Rust prevents another mutable access at the same time.
     pub fn handle_key(&mut self, key: KeyEvent) {
+        // Windows terminals may send Repeat events for a held key. We respond to
+        // the initial Press only, so one press causes one action.
         if key.kind != KeyEventKind::Press {
             return;
         }
@@ -49,6 +61,8 @@ impl App {
             return;
         }
 
+        // Crossterm represents modifier keys as flags. Combining flags with `|`
+        // asks whether both are present; macOS Command is named SUPER here.
         let volume_modifier = key
             .modifiers
             .contains(KeyModifiers::CONTROL | KeyModifiers::SHIFT)
@@ -69,6 +83,8 @@ impl App {
             }
         }
 
+        // Handle Ctrl shortcuts before ordinary keys. Returning here prevents a
+        // Ctrl+key combination from also being treated as an unmodified key.
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             match key.code {
                 KeyCode::Char('c') => self.should_quit = true,
@@ -93,6 +109,8 @@ impl App {
         }
     }
 
+    // When the user has typed `:`, keystrokes edit a command instead of moving
+    // through the station list.
     fn handle_command_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => self.command.clear(),
@@ -111,6 +129,8 @@ impl App {
     }
 
     fn run_command(&mut self) {
+        // Build an owned String before clearing `self.command`; otherwise a
+        // borrowed slice would point into the String while we try to mutate it.
         let alias = self.command.trim_start_matches(':').trim().to_string();
         self.command.clear();
         if alias.is_empty() {
@@ -126,7 +146,11 @@ impl App {
     }
 
     fn play_station(&mut self, index: usize) {
+        // This is an immutable borrow of the station. Rust can still mutably
+        // borrow the separate `player` field while this reference is used.
         let station = &self.config.stations[index];
+        // `Result` has two cases: `Ok` for success and `Err` for failure. `match`
+        // makes both outcomes explicit rather than hiding a playback error.
         match self.player.play(&station.url) {
             Ok(()) => {
                 self.current_station = Some(index);
@@ -149,6 +173,8 @@ impl App {
     }
 
     fn resume(&mut self) {
+        // `if let Some(index)` handles only the Some case; if there is no saved
+        // station, the else branch explains why resume cannot proceed.
         if let Some(index) = self.current_station {
             self.play_station(index);
         } else {
@@ -157,6 +183,8 @@ impl App {
     }
 
     fn adjust_volume(&mut self, adjustment: i16) {
+        // Use a signed number so the same calculation handles +10 and -10.
+        // `clamp` prevents the result from leaving the valid 0..=100 range.
         let volume = (i16::from(self.player.volume()) + adjustment).clamp(0, 100) as u8;
         match self.player.set_volume(volume) {
             Ok(()) => self.status = format!("Volume {}%", self.player.volume()),
