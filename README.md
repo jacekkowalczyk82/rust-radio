@@ -48,6 +48,21 @@ Cross-builds need the target's linker/toolchain installed. macOS targets require
 SDK, so the included GitHub Actions workflow builds release binaries on native Linux,
 Windows, and macOS runners and uploads each binary as an artifact.
 
+### macOS Gatekeeper
+
+The macOS artifact is currently unsigned and may be blocked by Gatekeeper. If you trust the
+binary and downloaded it from your own GitHub Actions run, open Terminal in the extracted
+artifact directory and run:
+
+```sh
+xattr -d com.apple.quarantine ./rust-radio
+chmod +x ./rust-radio
+./rust-radio
+```
+
+If `xattr` reports that the quarantine attribute is missing, skip that command. Install `mpv`
+as described above; the radio player does not bundle it.
+
 ## Configuration
 
 The user config is seeded from [stations.toml](stations.toml) on first launch. A minimal entry:
