@@ -2,6 +2,7 @@
 // to its public items through paths such as `app::App`.
 mod app;
 mod config;
+mod debug_log;
 mod player;
 mod ui;
 
@@ -14,6 +15,7 @@ use crossterm::{
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
+use debug_log::DebugLog;
 use player::EnginePreference;
 use ratatui::{backend::CrosstermBackend, Terminal};
 
@@ -53,6 +55,18 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
+    // Keep diagnostics opt-in. The log lives beside the executable so users
+    // can find it next to a downloaded build or a local Cargo build.
+    let debug_log = if options.debug_log {
+        Some(DebugLog::beside_executable()?)
+    } else {
+        None
+    };
+    if let Some(log) = &debug_log {
+        log.record(format!("Starting rust-radio {}", env!("CARGO_PKG_VERSION")));
+        log.record(format!("Requested engine: {:?}", options.engine));
+    }
+
     // `?` propagates errors to the caller; `main` returns them to the runtime.
     let (config, config_path) = config::Config::load()?;
     // Keep this guard in scope for the whole UI loop so the terminal is restored
@@ -65,7 +79,18 @@ fn main() -> Result<()> {
         EnginePreference::Auto => App::new(config),
         engine => App::with_engine(config, engine),
     };
-    app.status = format!("Station config: {}", config_path.display());
+    if let Some(log) = debug_log {
+        app.set_debug_log(log.clone());
+        app.status = format!(
+            "Config: {} | Log: {}",
+            config_path.display(),
+            log.path().display()
+        );
+        log.record(format!("Loaded station config: {}", config_path.display()));
+    } else {
+        app.status = format!("Station config: {}", config_path.display());
+    }
+    app.player.log_debug("Terminal UI started");
 
     while !app.should_quit {
         // The closure borrows `app` for this draw call. It does not take
@@ -79,6 +104,7 @@ fn main() -> Result<()> {
     }
 
     app.shutdown()?;
+    app.player.log_debug("Application shutdown");
     Ok(())
 }
 
@@ -88,6 +114,7 @@ fn main() -> Result<()> {
 struct CliOptions {
     show_version: bool,
     show_help: bool,
+    debug_log: bool,
     engine: EnginePreference,
 }
 
@@ -104,6 +131,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<CliOptions> {
         match argument.as_str() {
             "--version" | "-V" => options.show_version = true,
             "--help" | "-h" => options.show_help = true,
+            "--debug-log" => options.debug_log = true,
             "--engine" => {
                 let value = args.next().context("--engine requires auto, mpv, or vlc")?;
                 options.engine = parse_engine(&value)?;
@@ -132,6 +160,7 @@ fn parse_engine(value: &str) -> Result<EnginePreference> {
 fn print_help() {
     println!("Usage: rust-radio [OPTIONS]");
     println!("  --engine <auto|mpv|vlc>  Select playback engine (default: auto)");
+    println!("  --debug-log              Write diagnostics beside the executable");
     println!("  --version, -V            Print version");
     println!("  --help, -h               Print help");
 }
@@ -168,5 +197,11 @@ mod tests {
     #[test]
     fn rejects_unknown_engine() {
         assert!(parse(&["--engine", "other"]).is_err());
+    }
+
+    #[test]
+    fn recognizes_debug_log_flag() {
+        assert!(parse(&["--debug-log"]).unwrap().debug_log);
+        assert!(!parse(&[]).unwrap().debug_log);
     }
 }

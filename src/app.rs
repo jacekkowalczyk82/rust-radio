@@ -3,6 +3,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use crate::{
     config::Config,
+    debug_log::DebugLog,
     player::{EnginePreference, Player},
 };
 
@@ -19,6 +20,7 @@ pub struct App {
     pub command: String,
     pub status: String,
     pub should_quit: bool,
+    debug_log: Option<DebugLog>,
 }
 
 impl App {
@@ -44,7 +46,13 @@ impl App {
             command: String::new(),
             status: String::from("Ready"),
             should_quit: false,
+            debug_log: None,
         }
+    }
+
+    pub fn set_debug_log(&mut self, log: DebugLog) {
+        self.player.set_debug_log(log.clone());
+        self.debug_log = Some(log);
     }
 
     // `&mut self` is an exclusive, temporary borrow: this method may change App,
@@ -149,6 +157,9 @@ impl App {
         // This is an immutable borrow of the station. Rust can still mutably
         // borrow the separate `player` field while this reference is used.
         let station = &self.config.stations[index];
+        if let Some(log) = &self.debug_log {
+            log.record(format!("Tuning station: {}", station.name));
+        }
         // `Result` has two cases: `Ok` for success and `Err` for failure. `match`
         // makes both outcomes explicit rather than hiding a playback error.
         match self.player.play(&station.url) {
@@ -158,7 +169,12 @@ impl App {
                 self.is_playing = true;
                 self.status = format!("Playing {}", station.name);
             }
-            Err(error) => self.status = format!("Playback error: {error:#}"),
+            Err(error) => {
+                if let Some(log) = &self.debug_log {
+                    log.record(format!("Playback error: {error:#}"));
+                }
+                self.status = format!("Playback error: {error:#}");
+            }
         }
     }
 

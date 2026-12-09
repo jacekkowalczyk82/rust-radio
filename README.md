@@ -24,6 +24,10 @@ In `auto` mode, the app prefers mpv and uses VLC only when mpv is unavailable. A
 selected engine is not replaced by another backend if it cannot start. Run `rust-radio --help`
 for the available command-line options.
 
+Add `--debug-log` to write application and player diagnostics to `rust-radio.log` beside the
+executable. For example, `rust-radio --engine vlc --debug-log`. The log is appended between runs;
+VLC/mpv output may include stream details, so review it before sharing.
+
 The first launch creates a configurable station list at
 `~/.config/rust-radio/stations.toml` on Linux, `~/Library/Application Support/rust-radio/stations.toml`
 on macOS, or `%APPDATA%\rust-radio\stations.toml` on Windows. To use another file, set

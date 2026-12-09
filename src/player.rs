@@ -1,5 +1,5 @@
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     thread,
@@ -13,6 +13,8 @@ use std::fs::{File, OpenOptions};
 
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
+
+use crate::debug_log::DebugLog;
 
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
@@ -30,6 +32,7 @@ pub struct Player {
     preference: EnginePreference,
     ipc_path: Option<String>,
     volume: u8,
+    debug_log: Option<DebugLog>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,6 +67,7 @@ impl Player {
             preference,
             ipc_path: None,
             volume,
+            debug_log: None,
         }
     }
 
@@ -72,6 +76,7 @@ impl Player {
         // separate command; a newline inside a URL could inject another command.
         validate_vlc_url(url)?;
         self.ensure_started()?;
+        self.log_debug(format!("Sending play command to {}", self.backend_name()));
         // Match the backend enum to send the same user action through each
         // program's different control protocol.
         match self
@@ -89,6 +94,7 @@ impl Player {
 
     pub fn stop(&mut self) -> Result<()> {
         if self.backend.is_some() {
+            self.log_debug(format!("Sending stop command to {}", self.backend_name()));
             self.send_stop()?;
         }
         Ok(())
@@ -97,6 +103,7 @@ impl Player {
     pub fn set_volume(&mut self, volume: u8) -> Result<()> {
         self.volume = volume.min(100);
         if self.backend.is_some() {
+            self.log_debug(format!("Setting volume to {}%", self.volume));
             self.send_volume()?;
         }
         Ok(())
@@ -115,6 +122,17 @@ impl Player {
                 EnginePreference::Mpv => "MPV",
                 EnginePreference::Vlc => "VLC",
             },
+        }
+    }
+
+    pub fn set_debug_log(&mut self, log: DebugLog) {
+        self.debug_log = Some(log);
+        self.log_debug("Debug logging attached to player");
+    }
+
+    pub fn log_debug(&self, message: impl AsRef<str>) {
+        if let Some(log) = &self.debug_log {
+            log.record(message);
         }
     }
 
@@ -143,29 +161,40 @@ impl Player {
 
         // An explicit VLC choice skips mpv entirely. Auto and explicit mpv try mpv.
         if self.preference == EnginePreference::Vlc {
+            self.log_debug("Starting explicitly selected VLC backend");
             return self.start_vlc();
         }
 
+        self.log_debug("Trying mpv backend");
         let ipc_path = ipc_address();
         #[cfg(unix)]
         let _ = fs::remove_file(&ipc_path);
 
-        let mpv = Command::new("mpv")
+        let debugging = self.debug_log.is_some();
+        let mut command = Command::new("mpv");
+        command
             .arg(format!("--input-ipc-server={ipc_path}"))
             .arg("--idle=yes")
             .arg("--no-video")
             .arg("--force-window=no")
             .arg("--no-terminal")
-            .arg(format!("--volume={}", self.volume))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
+            .arg(format!("--volume={}", self.volume));
+        if debugging {
+            command
+                .arg("--msg-level=all=debug")
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
+        } else {
+            command.stdout(Stdio::null()).stderr(Stdio::null());
+        }
+        let mpv = command.stdin(Stdio::null()).spawn();
 
         // Only a missing mpv executable triggers Auto fallback. Other startup
         // errors are reported rather than silently switching programs.
         match mpv {
-            Ok(child) => {
+            Ok(mut child) => {
+                self.log_debug("mpv process started; waiting for its IPC socket");
+                capture_child_output(&mut child, self.debug_log.as_ref(), "mpv");
                 self.child = Some(child);
                 self.backend = Some(Backend::Mpv);
                 self.ipc_path = Some(ipc_path);
@@ -175,12 +204,17 @@ impl Player {
                 if error.kind() == std::io::ErrorKind::NotFound
                     && self.preference == EnginePreference::Auto =>
             {
+                self.log_debug("mpv was not found; falling back to VLC");
                 self.start_vlc()
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                self.log_debug("mpv was requested but was not found");
                 Err(error).context("mpv was requested but is not installed")
             }
-            Err(error) => Err(error).context("Could not start mpv"),
+            Err(error) => {
+                self.log_debug(format!("Could not start mpv: {error}"));
+                Err(error).context("Could not start mpv")
+            }
         }
     }
 
@@ -188,23 +222,34 @@ impl Player {
         // Different operating systems have different executable names and
         // install locations; try each candidate until one can be spawned.
         let mut not_found = Vec::new();
+        let debugging = self.debug_log.is_some();
         for executable in vlc_candidates() {
-            let result = Command::new(&executable)
-                .args([
-                    "--intf",
-                    "rc",
-                    "--rc-fake-tty",
-                    "--no-video",
-                    "--no-one-instance",
-                    "--quiet",
-                ])
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn();
+            self.log_debug(format!("Trying VLC executable: {}", executable.display()));
+            let mut command = Command::new(&executable);
+            command.args([
+                "--intf",
+                "rc",
+                "--rc-fake-tty",
+                "--no-video",
+                "--no-one-instance",
+            ]);
+            if debugging {
+                command
+                    .arg("--verbose=2")
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped());
+            } else {
+                command
+                    .arg("--quiet")
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null());
+            }
+            let result = command.stdin(Stdio::piped()).spawn();
 
             match result {
                 Ok(mut child) => {
+                    self.log_debug(format!("VLC process started from {}", executable.display()));
+                    capture_child_output(&mut child, self.debug_log.as_ref(), "VLC");
                     let stdin = child
                         .stdin
                         .take()
@@ -214,9 +259,17 @@ impl Player {
                     return self.send_volume();
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    self.log_debug(format!(
+                        "VLC executable not found: {}",
+                        executable.display()
+                    ));
                     not_found.push(executable.display().to_string());
                 }
                 Err(error) => {
+                    self.log_debug(format!(
+                        "Could not start VLC from {}: {error}",
+                        executable.display()
+                    ));
                     return Err(error).with_context(|| {
                         format!("Could not start VLC ({})", executable.display())
                     });
@@ -236,17 +289,20 @@ impl Player {
         for _ in 0..40 {
             if let Some(child) = self.child.as_mut() {
                 if let Some(status) = child.try_wait()? {
+                    self.log_debug(format!("mpv exited before IPC became ready: {status}"));
                     self.child = None;
                     return Err(anyhow!("mpv exited during startup ({status})"));
                 }
             }
             if let Some(path) = self.ipc_path.as_deref() {
                 if connect_ipc(path).is_ok() {
+                    self.log_debug("mpv IPC socket is ready");
                     return Ok(());
                 }
             }
             thread::sleep(Duration::from_millis(50));
         }
+        self.log_debug("Timed out waiting for mpv IPC socket");
         bail_ipc_timeout()
     }
 
@@ -263,6 +319,7 @@ impl Player {
         BufReader::new(stream).read_line(&mut response)?;
         let response: Value = serde_json::from_str(&response)?;
         if response["error"] != "success" {
+            self.log_debug(format!("mpv command failed: {}", response["error"]));
             return Err(anyhow!("mpv command failed: {}", response["error"]));
         }
         Ok(())
@@ -316,6 +373,38 @@ impl Player {
             self.ipc_path = None;
         }
     }
+}
+
+fn capture_child_output(child: &mut Child, logger: Option<&DebugLog>, engine: &'static str) {
+    let Some(logger) = logger.cloned() else {
+        return;
+    };
+
+    if let Some(stdout) = child.stdout.take() {
+        capture_output(stdout, logger.clone(), engine, "stdout");
+    }
+    if let Some(stderr) = child.stderr.take() {
+        capture_output(stderr, logger, engine, "stderr");
+    }
+}
+
+fn capture_output<R>(reader: R, logger: DebugLog, engine: &'static str, stream: &'static str)
+where
+    R: Read + Send + 'static,
+{
+    let _ = thread::Builder::new()
+        .name(format!("{engine}-{stream}-logger"))
+        .spawn(move || {
+            for line in BufReader::new(reader).lines() {
+                match line {
+                    Ok(line) => logger.record(format!("{engine} {stream}: {line}")),
+                    Err(error) => {
+                        logger.record(format!("Could not read {engine} {stream}: {error}"));
+                        break;
+                    }
+                }
+            }
+        });
 }
 
 impl Drop for Player {
