@@ -5,7 +5,7 @@ Console radio player in RUST
 
 ## Run
 
-Install [mpv](https://mpv.io/) and Rust (stable), then run:
+Install [mpv](https://mpv.io/) (recommended) or [VLC](https://www.videolan.org/vlc/), plus Rust (stable), then run:
 
 ```sh
 cargo run --release
@@ -27,7 +27,8 @@ on macOS, or `%APPDATA%\rust-radio\stations.toml` on Windows. To use another fil
 
 Aliases are configured in `stations.toml`. Add another `[[stations]]` entry with a unique
 `alias`, a display `name`, an `icon`, and an HTTP(S) stream `url`. Playback and stream-format
-support are provided by the installed `mpv` executable, including HLS streams.
+support come from the installed player. The app prefers `mpv` and falls back to VLC if `mpv` is
+not installed. HLS and other stream support depends on the installed player's build.
 
 ## Build
 
@@ -58,12 +59,14 @@ artifact directory and run:
 xattr -d com.apple.quarantine ./rust-radio
 chmod +x ./rust-radio
 
-brew install --cask mpv
+brew install mpv
+# Or install VLC instead:
+brew install --cask vlc
 ./rust-radio
 ```
 
-If `xattr` reports that the quarantine attribute is missing, skip that command. Install `mpv`
-as described above; the radio player does not bundle it.
+If `xattr` reports that the quarantine attribute is missing, skip that command. Install either
+`mpv` or VLC as described above; the radio player does not bundle either backend.
 
 ## Configuration
 
