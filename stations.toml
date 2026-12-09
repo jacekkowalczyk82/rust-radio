@@ -65,15 +65,15 @@ icon = "ZET"
 url = "http://redir.atmcdn.pl/sc/o2/Eurozet/live/audio.livx"
 
 [[stations]]
-name = "ESKA Lodz"
+name = "ESKA Łódź"
 alias = "eska"
 icon = "ESKA"
 url = "http://ic1.smcdn.pl/2100-1.aac"
 
 [[stations]]
-name = "Zlote Przeboje"
+name = "Złote Przeboje"
 alias = "zlt"
-icon = "ZLOTE"
+icon = "ZŁOTE"
 url = "https://radiostream.pl/tuba8918-1.mp3"
 
 [[stations]]
@@ -101,9 +101,9 @@ icon = "PARADA"
 url = "http://stream4.nadaje.com:15274/live"
 
 [[stations]]
-name = "Radio Zak"
+name = "Radio Żak"
 alias = "zak"
-icon = "ZAK"
+icon = "ŻAK"
 url = "http://poznan2.radio.pionier.net.pl:8000/pl/radiozak.ogg"
 
 [[stations]]
