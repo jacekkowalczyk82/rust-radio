@@ -32,6 +32,12 @@ impl Drop for TerminalGuard {
 }
 
 fn main() -> Result<()> {
+    let version_argument = std::env::args().nth(1);
+    if is_version_argument(version_argument.as_deref()) {
+        println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+
     let (config, config_path) = config::Config::load()?;
     let _guard = TerminalGuard::enter()?;
     let mut terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
@@ -49,4 +55,21 @@ fn main() -> Result<()> {
 
     app.shutdown()?;
     Ok(())
+}
+
+fn is_version_argument(argument: Option<&str>) -> bool {
+    matches!(argument, Some("--version" | "-V"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_version_argument;
+
+    #[test]
+    fn recognizes_long_and_short_version_flags() {
+        assert!(is_version_argument(Some("--version")));
+        assert!(is_version_argument(Some("-V")));
+        assert!(!is_version_argument(None));
+        assert!(!is_version_argument(Some("--help")));
+    }
 }
