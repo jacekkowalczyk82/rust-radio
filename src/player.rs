@@ -79,6 +79,14 @@ impl Player {
         self.volume
     }
 
+    pub fn backend_name(&self) -> &'static str {
+        match self.backend.as_ref() {
+            Some(Backend::Mpv) => "MPV",
+            Some(Backend::Vlc(_)) => "VLC",
+            None => "AUTO",
+        }
+    }
+
     pub fn shutdown(&mut self) {
         if self.backend.is_some() {
             let _ = self.send_quit();
@@ -352,6 +360,11 @@ mod tests {
         assert_eq!(vlc_volume(50), 128);
         assert_eq!(vlc_volume(100), 256);
         assert_eq!(vlc_volume(255), 256);
+    }
+
+    #[test]
+    fn reports_auto_until_a_backend_is_started() {
+        assert_eq!(Player::new(50).backend_name(), "AUTO");
     }
 
     #[test]

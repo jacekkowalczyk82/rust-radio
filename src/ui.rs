@@ -83,6 +83,10 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
                 format!("   VOL {:>3}%", app.player.volume()),
                 Style::default().fg(AMBER),
             ),
+            Span::styled(
+                format!("   ENGINE {}", app.player.backend_name()),
+                Style::default().fg(MINT).add_modifier(Modifier::BOLD),
+            ),
         ]),
         Line::from(""),
         Line::from(Span::styled(&app.status, Style::default().fg(MUTED))),
