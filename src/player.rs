@@ -226,13 +226,7 @@ impl Player {
         for executable in vlc_candidates() {
             self.log_debug(format!("Trying VLC executable: {}", executable.display()));
             let mut command = Command::new(&executable);
-            command.args([
-                "--intf",
-                "rc",
-                "--rc-fake-tty",
-                "--no-video",
-                "--no-one-instance",
-            ]);
+            command.args(["--intf", "rc", "--rc-fake-tty", "--no-video"]);
             if debugging {
                 command
                     .arg("--verbose=2")
