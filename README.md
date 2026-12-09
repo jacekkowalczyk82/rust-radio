@@ -1,6 +1,8 @@
 # rust-radio
 Console radio player in RUST
 
+![alt text](image.png)
+
 ## Run
 
 Install [mpv](https://mpv.io/) and Rust (stable), then run:
@@ -19,7 +21,8 @@ on macOS, or `%APPDATA%\rust-radio\stations.toml` on Windows. To use another fil
 * Up/Down selects a station; Enter starts it.
 * Type `:` followed by a station alias, then Enter, for example `:rmf` or `:yan`.
 * Ctrl+S stops playback; Ctrl+P resumes the last station.
-* Ctrl++ raises volume by 10%; Ctrl+- lowers it by 10% (volume is limited to 0-100%).
+* Ctrl+Shift+Up/Down adjusts volume by 10%; on macOS, use Command+Shift+Up/Down. Volume is limited to 0-100%.
+* Ctrl++/- also works in terminals that send those key combinations.
 * `q` quits; Ctrl+C also quits.
 
 Aliases are configured in `stations.toml`. Add another `[[stations]]` entry with a unique

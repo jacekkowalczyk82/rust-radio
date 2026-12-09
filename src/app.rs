@@ -34,6 +34,26 @@ impl App {
             return;
         }
 
+        let volume_modifier = key
+            .modifiers
+            .contains(KeyModifiers::CONTROL | KeyModifiers::SHIFT)
+            || key
+                .modifiers
+                .contains(KeyModifiers::SUPER | KeyModifiers::SHIFT);
+        if volume_modifier {
+            match key.code {
+                KeyCode::Up => {
+                    self.adjust_volume(10);
+                    return;
+                }
+                KeyCode::Down => {
+                    self.adjust_volume(-10);
+                    return;
+                }
+                _ => {}
+            }
+        }
+
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             match key.code {
                 KeyCode::Char('c') => self.should_quit = true,
@@ -132,5 +152,66 @@ impl App {
     pub fn shutdown(&mut self) -> Result<()> {
         self.player.shutdown();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Station;
+
+    fn test_app() -> App {
+        App::new(Config {
+            stations: vec![
+                Station {
+                    name: String::from("First"),
+                    alias: String::from("first"),
+                    icon: String::from("1"),
+                    url: String::from("https://example.com/first"),
+                },
+                Station {
+                    name: String::from("Second"),
+                    alias: String::from("second"),
+                    icon: String::from("2"),
+                    url: String::from("https://example.com/second"),
+                },
+            ],
+        })
+    }
+
+    #[test]
+    fn ctrl_shift_arrows_adjust_volume_without_changing_station_selection() {
+        let mut app = test_app();
+
+        app.handle_key(KeyEvent::new(
+            KeyCode::Up,
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        ));
+        assert_eq!(app.player.volume(), 60);
+        assert_eq!(app.selected, 0);
+
+        app.handle_key(KeyEvent::new(
+            KeyCode::Down,
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        ));
+        assert_eq!(app.player.volume(), 50);
+        assert_eq!(app.selected, 0);
+    }
+
+    #[test]
+    fn command_shift_arrows_adjust_volume() {
+        let mut app = test_app();
+
+        app.handle_key(KeyEvent::new(
+            KeyCode::Up,
+            KeyModifiers::SUPER | KeyModifiers::SHIFT,
+        ));
+        assert_eq!(app.player.volume(), 60);
+
+        app.handle_key(KeyEvent::new(
+            KeyCode::Down,
+            KeyModifiers::SUPER | KeyModifiers::SHIFT,
+        ));
+        assert_eq!(app.player.volume(), 50);
     }
 }

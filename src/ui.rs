@@ -154,7 +154,7 @@ pub fn draw(frame: &mut Frame<'_>, app: &App) {
         ),
         Span::styled("stop/resume  ", Style::default().fg(PAPER)),
         Span::styled(
-            "Ctrl++/- ",
+            "Ctrl/Cmd+Shift ↑/↓ ",
             Style::default().fg(MINT).add_modifier(Modifier::BOLD),
         ),
         Span::styled("volume  ", Style::default().fg(PAPER)),
