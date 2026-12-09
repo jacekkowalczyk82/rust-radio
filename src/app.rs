@@ -1,5 +1,5 @@
 use anyhow::Result;
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use crate::{config::Config, player::Player};
 
@@ -29,6 +29,10 @@ impl App {
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) {
+        if key.kind != KeyEventKind::Press {
+            return;
+        }
+
         if self.command.starts_with(':') {
             self.handle_command_key(key);
             return;
@@ -213,5 +217,34 @@ mod tests {
             KeyModifiers::SUPER | KeyModifiers::SHIFT,
         ));
         assert_eq!(app.player.volume(), 50);
+    }
+
+    #[test]
+    fn repeated_arrow_events_do_not_move_selection_twice() {
+        let mut app = test_app();
+
+        app.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
+        app.handle_key(KeyEvent::new_with_kind(
+            KeyCode::Down,
+            KeyModifiers::NONE,
+            KeyEventKind::Repeat,
+        ));
+
+        assert_eq!(app.selected, 1);
+    }
+
+    #[test]
+    fn repeated_character_events_do_not_duplicate_command_text() {
+        let mut app = test_app();
+
+        app.handle_key(KeyEvent::new(KeyCode::Char(':'), KeyModifiers::NONE));
+        app.handle_key(KeyEvent::new(KeyCode::Char('r'), KeyModifiers::NONE));
+        app.handle_key(KeyEvent::new_with_kind(
+            KeyCode::Char('r'),
+            KeyModifiers::NONE,
+            KeyEventKind::Repeat,
+        ));
+
+        assert_eq!(app.command, ":r");
     }
 }
