@@ -1,7 +1,10 @@
 use anyhow::Result;
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
-use crate::{config::Config, player::Player};
+use crate::{
+    config::Config,
+    player::{EnginePreference, Player},
+};
 
 pub struct App {
     pub config: Config,
@@ -16,9 +19,17 @@ pub struct App {
 
 impl App {
     pub fn new(config: Config) -> Self {
+        Self::with_player(config, Player::new(50))
+    }
+
+    pub fn with_engine(config: Config, engine: EnginePreference) -> Self {
+        Self::with_player(config, Player::with_preference(50, engine))
+    }
+
+    fn with_player(config: Config, player: Player) -> Self {
         Self {
             config,
-            player: Player::new(50),
+            player,
             selected: 0,
             current_station: None,
             is_playing: false,

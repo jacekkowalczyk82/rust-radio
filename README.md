@@ -11,6 +11,19 @@ Install [mpv](https://mpv.io/) (recommended) or [VLC](https://www.videolan.org/v
 cargo run --release
 ```
 
+Select a playback engine with `--engine` (`auto` is the default):
+
+```sh
+cargo run --release -- --engine vlc
+cargo run --release -- --engine mpv
+cargo run --release -- --engine auto
+```
+
+You can also use `--engine=vlc`. With a built binary, run `rust-radio --engine vlc`.
+In `auto` mode, the app prefers mpv and uses VLC only when mpv is unavailable. An explicitly
+selected engine is not replaced by another backend if it cannot start. Run `rust-radio --help`
+for the available command-line options.
+
 The first launch creates a configurable station list at
 `~/.config/rust-radio/stations.toml` on Linux, `~/Library/Application Support/rust-radio/stations.toml`
 on macOS, or `%APPDATA%\rust-radio\stations.toml` on Windows. To use another file, set

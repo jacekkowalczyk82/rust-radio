@@ -25,8 +25,17 @@ type IpcStream = File;
 pub struct Player {
     child: Option<Child>,
     backend: Option<Backend>,
+    preference: EnginePreference,
     ipc_path: Option<String>,
     volume: u8,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EnginePreference {
+    #[default]
+    Auto,
+    Mpv,
+    Vlc,
 }
 
 enum Backend {
@@ -36,9 +45,14 @@ enum Backend {
 
 impl Player {
     pub fn new(volume: u8) -> Self {
+        Self::with_preference(volume, EnginePreference::Auto)
+    }
+
+    pub fn with_preference(volume: u8, preference: EnginePreference) -> Self {
         Self {
             child: None,
             backend: None,
+            preference,
             ipc_path: None,
             volume,
         }
@@ -83,7 +97,11 @@ impl Player {
         match self.backend.as_ref() {
             Some(Backend::Mpv) => "MPV",
             Some(Backend::Vlc(_)) => "VLC",
-            None => "AUTO",
+            None => match self.preference {
+                EnginePreference::Auto => "AUTO",
+                EnginePreference::Mpv => "MPV",
+                EnginePreference::Vlc => "VLC",
+            },
         }
     }
 
@@ -104,6 +122,10 @@ impl Player {
             }
             self.child = None;
             self.clear_backend();
+        }
+
+        if self.preference == EnginePreference::Vlc {
+            return self.start_vlc();
         }
 
         let ipc_path = ipc_address();
@@ -129,7 +151,15 @@ impl Player {
                 self.ipc_path = Some(ipc_path);
                 self.wait_for_ipc()
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => self.start_vlc(),
+            Err(error)
+                if error.kind() == std::io::ErrorKind::NotFound
+                    && self.preference == EnginePreference::Auto =>
+            {
+                self.start_vlc()
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Err(error).context("mpv was requested but is not installed")
+            }
             Err(error) => Err(error).context("Could not start mpv"),
         }
     }
@@ -173,7 +203,7 @@ impl Player {
         }
 
         bail!(
-            "mpv is not installed and VLC was not found (tried {}). Install mpv or VLC",
+            "VLC was requested or mpv was unavailable, but VLC was not found (tried {}). Install VLC",
             not_found.join(", ")
         )
     }
@@ -365,6 +395,14 @@ mod tests {
     #[test]
     fn reports_auto_until_a_backend_is_started() {
         assert_eq!(Player::new(50).backend_name(), "AUTO");
+        assert_eq!(
+            Player::with_preference(50, EnginePreference::Vlc).backend_name(),
+            "VLC"
+        );
+        assert_eq!(
+            Player::with_preference(50, EnginePreference::Mpv).backend_name(),
+            "MPV"
+        );
     }
 
     #[test]
