@@ -57,6 +57,8 @@ artifact directory and run:
 ```sh
 xattr -d com.apple.quarantine ./rust-radio
 chmod +x ./rust-radio
+
+brew install --cask mpv
 ./rust-radio
 ```
 
