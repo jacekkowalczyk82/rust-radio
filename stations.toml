@@ -1,0 +1,167 @@
+[[stations]]
+name = "RMF FM"
+alias = "rmf"
+icon = "RMF FM"
+url = "http://31.192.216.5/rmf_fm"
+
+[[stations]]
+name = "VOX FM"
+alias = "vox"
+icon = "VOX"
+url = "https://waw.ic.smcdn.pl/3990-2.aac"
+
+[[stations]]
+name = "PR 24"
+alias = "pr24"
+icon = "PR24"
+url = "http://stream3.polskieradio.pl:8080/"
+
+[[stations]]
+name = "Polskie Radio Kierowcow"
+alias = "prk"
+icon = "PRK"
+url = "https://stream10.polskieradio.pl/prk/rdk.sdp/playlist.m3u8"
+
+[[stations]]
+name = "Program 1"
+alias = "pr1"
+icon = "PR1"
+url = "https://stream11.polskieradio.pl/pr1/pr1.sdp/playlist.m3u8"
+
+[[stations]]
+name = "Program 2"
+alias = "pr2"
+icon = "PR2"
+url = "https://stream12.polskieradio.pl/pr2/pr2.sdp/playlist.m3u8"
+
+[[stations]]
+name = "Program 3"
+alias = "pr3"
+icon = "PR3"
+url = "https://stream13.polskieradio.pl/pr3/pr3.sdp/playlist.m3u8"
+
+[[stations]]
+name = "WNET"
+alias = "wnet"
+icon = "WNET"
+url = "http://audio.radiownet.pl:8000/stream64"
+
+[[stations]]
+name = "Republika"
+alias = "rep"
+icon = "REP"
+url = "https://stream.radiotvrepublika.pl:8100/mp3"
+
+[[stations]]
+name = "!ANTY! Radio"
+alias = "anty"
+icon = "!ANTY!"
+url = "http://redir.atmcdn.pl/sc/o2/Eurozet/live/antyradio.livx"
+
+[[stations]]
+name = "Radio ZET"
+alias = "zet"
+icon = "ZET"
+url = "http://redir.atmcdn.pl/sc/o2/Eurozet/live/audio.livx"
+
+[[stations]]
+name = "ESKA Lodz"
+alias = "eska"
+icon = "ESKA"
+url = "http://ic1.smcdn.pl/2100-1.aac"
+
+[[stations]]
+name = "Zlote Przeboje"
+alias = "zlt"
+icon = "ZLOTE"
+url = "https://radiostream.pl/tuba8918-1.mp3"
+
+[[stations]]
+name = "Radio Plus"
+alias = "plus"
+icon = "PLUS"
+url = "https://liveradio.timesa.pl/4100-1.aac/playlist.m3u8"
+
+[[stations]]
+name = "Melo Radio"
+alias = "melo"
+icon = "MELO"
+url = "http://ml04.cdn.eurozet.pl/mel-ldz.mp3"
+
+[[stations]]
+name = "Eska Rock"
+alias = "eskarock"
+icon = "ESKA"
+url = "http://ic1.smcdn.pl/5990-1.mp3"
+
+[[stations]]
+name = "Radio Parada"
+alias = "parada"
+icon = "PARADA"
+url = "http://stream4.nadaje.com:15274/live"
+
+[[stations]]
+name = "Radio Zak"
+alias = "zak"
+icon = "ZAK"
+url = "http://poznan2.radio.pionier.net.pl:8000/pl/radiozak.ogg"
+
+[[stations]]
+name = "Radio Yanosik"
+alias = "yan"
+icon = "YANOSIK"
+url = "https://stream.rcs.revma.com/7vhveccrnquvv"
+
+[[stations]]
+name = "Radio Yanosik Rock"
+alias = "rock"
+icon = "ROCK"
+url = "https://stream.rcs.revma.com/whxxccsdp7uvv"
+
+[[stations]]
+name = "Radio Yanosik EDM"
+alias = "edm"
+icon = "EDM"
+url = "https://stream.rcs.revma.com/s4exa6c6y33vv"
+
+[[stations]]
+name = "Radio Yanosik Love"
+alias = "love"
+icon = "LOVE"
+url = "https://stream.rcs.revma.com/8fqn8rr6ktuvv"
+
+[[stations]]
+name = "Radio Yanosik Road"
+alias = "road"
+icon = "ROAD"
+url = "https://stream.rcs.revma.com/4r4nzs58rquvv"
+
+[[stations]]
+name = "Radio Yanosik Classic"
+alias = "classic"
+icon = "CLASSIC"
+url = "https://stream.rcs.revma.com/vhxpw5w3rbpwv"
+
+[[stations]]
+name = "Radio Yanosik 80s"
+alias = "80s"
+icon = "80S"
+url = "https://stream.rcs.revma.com/uwey4ye0gfcwv"
+
+[[stations]]
+name = "Radio Yanosik 90s"
+alias = "90s"
+icon = "90S"
+url = "https://n17-eu.rcs.revma.com/v4d29stdpbpwv"
+
+[[stations]]
+name = "Radio Yanosik Disco Polo"
+alias = "disco"
+icon = "DISCO POLO"
+url = "https://stream.rcs.revma.com/4z2yaey3rbpwv"
+
+[[stations]]
+name = "Radio Yanosik X-MAS"
+alias = "xmas"
+icon = "X-MAS"
+url = "https://stream.rcs.revma.com/b667d2c0qxcwv"
