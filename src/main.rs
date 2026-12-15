@@ -8,16 +8,16 @@ mod ui;
 
 use std::{io, time::Duration};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use app::App;
 use crossterm::{
     event::{self, Event},
     execute,
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use debug_log::DebugLog;
 use player::EnginePreference;
-use ratatui::{backend::CrosstermBackend, Terminal};
+use ratatui::{Terminal, backend::CrosstermBackend};
 
 // This zero-sized struct is a cleanup guard: creating one enters terminal mode,
 // and its `Drop` implementation restores the terminal when it leaves scope.
@@ -90,6 +90,9 @@ fn main() -> Result<()> {
     } else {
         app.status = format!("Station config: {}", config_path.display());
     }
+    if let Some(command) = &options.station_command {
+        app.run_station_command(command);
+    }
     app.player.log_debug("Terminal UI started");
 
     while !app.should_quit {
@@ -116,6 +119,7 @@ struct CliOptions {
     show_help: bool,
     debug_log: bool,
     engine: EnginePreference,
+    station_command: Option<String>,
 }
 
 fn parse_args(args: impl IntoIterator<Item = String>) -> Result<CliOptions> {
@@ -139,6 +143,11 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<CliOptions> {
             _ if argument.starts_with("--engine=") => {
                 options.engine = parse_engine(&argument[9..])?;
             }
+            _ if argument.starts_with(':') => {
+                if options.station_command.replace(argument).is_some() {
+                    bail!("Only one station command can be provided.");
+                }
+            }
             _ => bail!("Unknown argument '{argument}'. Use --help for usage."),
         }
     }
@@ -159,6 +168,7 @@ fn parse_engine(value: &str) -> Result<EnginePreference> {
 
 fn print_help() {
     println!("Usage: rust-radio [OPTIONS]");
+    println!("  :<alias>                 Start a station by alias, e.g. :prk or :rmf");
     println!("  --engine <auto|mpv|vlc>  Select playback engine (default: auto)");
     println!("  --debug-log              Write diagnostics beside the executable");
     println!("  --version, -V            Print version");
@@ -167,7 +177,7 @@ fn print_help() {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_args, EnginePreference};
+    use super::{EnginePreference, parse_args};
 
     fn parse(arguments: &[&str]) -> anyhow::Result<super::CliOptions> {
         parse_args(arguments.iter().map(|argument| String::from(*argument)))
@@ -203,5 +213,18 @@ mod tests {
     fn recognizes_debug_log_flag() {
         assert!(parse(&["--debug-log"]).unwrap().debug_log);
         assert!(!parse(&[]).unwrap().debug_log);
+    }
+
+    #[test]
+    fn accepts_station_command() {
+        assert_eq!(
+            parse(&[":prk"]).unwrap().station_command.as_deref(),
+            Some(":prk")
+        );
+    }
+
+    #[test]
+    fn rejects_multiple_station_commands() {
+        assert!(parse(&[":prk", ":rmf"]).is_err());
     }
 }

@@ -24,6 +24,10 @@ In `auto` mode, the app prefers mpv and uses VLC only when mpv is unavailable. A
 selected engine is not replaced by another backend if it cannot start. Run `rust-radio --help`
 for the available command-line options.
 
+Pass a station command to start playback immediately, for example `rust-radio :prk` or
+`rust-radio :rmf`. With Cargo, use `cargo run -- :prk`. The command uses the aliases in your
+station config, just like entering it in the app.
+
 Add `--debug-log` to write application and player diagnostics to `rust-radio.log` beside the
 executable. For example, `rust-radio --engine vlc --debug-log`. The log is appended between runs;
 VLC/mpv output may include stream details, so review it before sharing.

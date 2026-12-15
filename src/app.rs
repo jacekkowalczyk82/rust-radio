@@ -139,12 +139,17 @@ impl App {
     fn run_command(&mut self) {
         // Build an owned String before clearing `self.command`; otherwise a
         // borrowed slice would point into the String while we try to mutate it.
-        let alias = self.command.trim_start_matches(':').trim().to_string();
+        let command = self.command.clone();
         self.command.clear();
+        self.run_station_command(&command);
+    }
+
+    pub fn run_station_command(&mut self, command: &str) {
+        let alias = command.trim_start_matches(':').trim();
         if alias.is_empty() {
             return;
         }
-        match self.config.station_by_alias(&alias) {
+        match self.config.station_by_alias(alias) {
             Some(index) => {
                 self.selected = index;
                 self.play_station(index);
